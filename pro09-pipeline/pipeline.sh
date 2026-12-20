@@ -1,24 +1,20 @@
 #!/usr/bin/env bash
-# pipeline.sh — мини-CI/CD: публикация → деплой → проверка
-# Использование: ./pipeline.sh <версия>
 set -euo pipefail
 
-VERSION="${1:?Использование: ./pipeline.sh <версия>}"
+VERSION="${1:?Usage: ./pipeline.sh <version>}"
 
-echo "=== Этап 1: публикация $VERSION ==="
-# 1. ВПИШИТЕ вызов скрипта публикации из pro02 с передачей версии:
-____
+echo "=== Stage 1: Publish $VERSION ==="
+(cd ../pro02-publish && bash publish.sh "$VERSION")
 
-echo "=== Этап 2: деплой ==="
-# 2. ВПИШИТЕ вызов скрипта деплоя из pro03:
-____
+echo "=== Stage 2: Deploy ==="
+(cd ../pro03-deploy && bash deploy.sh)
 
-echo "=== Этап 3: проверка ==="
-ACTUAL=$(cat ../pro03-deploy/deploy/VERSION)
-# 3. ВПИШИТЕ условие: развёрнутая версия должна равняться запрошенной:
-if ____; then
-  echo "OK: в продуктиве версия $ACTUAL"
+echo "=== Stage 3: Verify ==="
+ACTUAL=$(tr -d '\r\n' < ../pro03-deploy/deploy/VERSION)
+
+if [[ "$ACTUAL" == "$VERSION" ]]; then
+  echo "OK: production version $ACTUAL"
 else
-  echo "ПРОВАЛ: просили $VERSION, а развернулась $ACTUAL" >&2
+  echo "FAIL: expected $VERSION, deployed $ACTUAL" >&2
   exit 1
 fi

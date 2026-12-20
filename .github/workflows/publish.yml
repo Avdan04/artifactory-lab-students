@@ -1,0 +1,52 @@
+name: Publish artifact
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare application
+        run: |
+          mkdir -p myapp
+          echo "print('hello from CI')" > myapp/main.py
+          echo "$GITHUB_RUN_NUMBER" > myapp/VERSION
+
+      - name: Build artifact
+        run: |
+          tar -czf "myapp-$GITHUB_RUN_NUMBER.tar.gz" -C myapp .
+          tar -tzf "myapp-$GITHUB_RUN_NUMBER.tar.gz"
+
+      - name: Publish to Artifactory
+        env:
+          ART_URL: ${{ secrets.ART_URL }}
+          ART_USER: ${{ secrets.ART_USER }}
+          ART_PASSWORD: ${{ secrets.ART_PASSWORD }}
+        run: |
+          if [[ -z "$ART_URL" || -z "$ART_USER" || -z "$ART_PASSWORD" ]]; then
+            echo "Publishing skipped: Artifactory secrets are not configured"
+            exit 0
+          fi
+
+          FILE="myapp-$GITHUB_RUN_NUMBER.tar.gz"
+
+          CODE=$(curl -sS -o /dev/null -w "%{http_code}" \
+            -u "$ART_USER:$ART_PASSWORD" \
+            -T "$FILE" \
+            "$ART_URL/myapp-local/myapp/$GITHUB_RUN_NUMBER/$FILE")
+
+          if [[ "$CODE" != "201" ]]; then
+            echo "Publish failed: HTTP $CODE"
+            exit 1
+          fi
+
+          echo "Published: HTTP $CODE"
